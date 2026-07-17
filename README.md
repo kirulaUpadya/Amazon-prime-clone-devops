@@ -1,5 +1,5 @@
 # Amazon Prime Clone Deployment Project
-![Pipeline Overview](./src/Overview.png)
+![Pipeline Overview](./src/Overview.jpeg)
 
 ## Project Overview
 This project demonstrates deploying an Amazon Prime clone using a set of DevOps tools and practices. The primary tools include:
@@ -30,8 +30,8 @@ This project demonstrates deploying an Amazon Prime clone using a set of DevOps 
 ## Infrastructure Setup Using Terraform
 1. **Clone the Repository** (Open Command Prompt & run below):
    ```bash
-   git clone https://github.com/pandacloud1/DevopsProject2.git
-   cd DevopsProject2
+   git clone https://github.com/kirulaUpadya/Amazon-prime-clone-devops.git
+   cd Amazon-prime-clone-devops
    code .   # this command will open VS code in backend
    ```
 2. **Initialize and Apply Terraform**:
@@ -104,7 +104,7 @@ pipeline {
     stages {
         stage('1. Git Checkout') {
             steps {
-                git branch: 'main', url: 'https://github.com/pandacloud1/DevopsProject2.git'
+                git branch: 'main', url: 'https://github.com/kirulaUpadya/Amazon-prime-clone-devops.git'
             }
         }
         
@@ -249,15 +249,31 @@ pipeline {
             }
         }
 
-        stage("Configure ArgoCD") {
+        stage('Configure ArgoCD') {
             steps {
                 script {
-                    sh """
-                    # Install ArgoCD
-                    kubectl create namespace argocd || true
-                    kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
-                    kubectl patch svc argocd-server -n argocd -p '{"spec": {"type": "LoadBalancer"}}'
-                    """
+                    sh '''
+                    # Create namespace if it doesn't exist
+                    kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+
+                    # Install ArgoCD only if it is not already installed
+                    if ! kubectl get deployment argocd-server -n argocd >/dev/null 2>&1; then
+                        echo "Installing ArgoCD..."
+
+                        kubectl apply -n argocd \
+                        -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+
+                        kubectl rollout status deployment/argocd-server -n argocd --timeout=300s
+
+                        kubectl patch svc argocd-server \
+                        -n argocd \
+                        -p '{"spec":{"type":"LoadBalancer"}}'
+
+                        echo "ArgoCD installed successfully."
+                    else
+                        echo "ArgoCD is already installed. Skipping installation."
+                    fi
+                    '''
                 }
             }
         }
@@ -344,8 +360,4 @@ pipeline {
     }
 }
 ```
-
-## Additional Information
-For further details, refer to the word document containing a complete write-up of the project.
-
 ---

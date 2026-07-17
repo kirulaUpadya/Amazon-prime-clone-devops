@@ -43,15 +43,31 @@ pipeline {
             }
         }
 
-        stage("Configure ArgoCD") {
+        stage('Configure ArgoCD') {
             steps {
                 script {
-                    sh """
-                    # Install ArgoCD
-                    kubectl create namespace argocd || true
-                    kubectl apply -n argocd -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
-                    kubectl patch svc argocd-server -n argocd -p '{"spec": {"type": "LoadBalancer"}}'
-                    """
+                    sh '''
+                    # Create namespace if it doesn't exist
+                    kubectl create namespace argocd --dry-run=client -o yaml | kubectl apply -f -
+
+                    # Install ArgoCD only if it is not already installed
+                    if ! kubectl get deployment argocd-server -n argocd >/dev/null 2>&1; then
+                        echo "Installing ArgoCD..."
+
+                        kubectl apply -n argocd \
+                        -f https://raw.githubusercontent.com/argoproj/argo-cd/stable/manifests/install.yaml
+
+                        kubectl rollout status deployment/argocd-server -n argocd --timeout=300s
+
+                        kubectl patch svc argocd-server \
+                        -n argocd \
+                        -p '{"spec":{"type":"LoadBalancer"}}'
+
+                        echo "ArgoCD installed successfully."
+                    else
+                        echo "ArgoCD is already installed. Skipping installation."
+                    fi
+                    '''
                 }
             }
         }
